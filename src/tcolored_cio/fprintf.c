@@ -18,13 +18,13 @@ static int64_t fprintf_tstr_partial(FILE* stream, tstr_view str, va_list ap) {
 		return -1;
 	}
 #if defined(__GNUC__) || defined(__clang__)
-	#pragma clang diagnostic push
-	#pragma clang diagnostic ignored "-Wformat-nonliteral"
+	#pragma GCC diagnostic push
+	#pragma GCC diagnostic ignored "-Wformat-nonliteral"
 #endif
 	int result = vfprintf(stream, tstr_cstr(&str_alloc), ap);
 
 #if defined(__GNUC__) || defined(__clang__)
-	#pragma clang diagnostic pop
+	#pragma GCC diagnostic pop
 #endif
 
 	tstr_free(&str_alloc);

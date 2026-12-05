@@ -90,16 +90,101 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 				return -1;
 			}
 
-			if(tty) {
-				tstr_view color_info = { .data = fmt + start_idx + 1,
-					                     .len = end_idx - start_idx - 1 };
+			tstr_view color_info = { .data = fmt + start_idx + 1, .len = end_idx - start_idx - 1 };
 
-				// print the color
-				int64_t result = fprintf_single_color(stream, color_info);
-				if(result < 0) {
-					return result;
+			if(color_info.len > 0 &&
+			   color_info.data[0] == COLORED_CIO_FPRINTF_COLOR_SPECIAL_MARKER_CHAR) {
+				// we have a special char
+				// this needs to be treated as we maybe need to use one arg (if we got COLOR_FMT)
+
+				tstr_view special_meaning = tstr_sub_until_end(color_info, 1);
+
+				if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("none"))) {
+					// no-op, this is for format strings, so here we just ignore it
+				} else if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("%p"))) {
+					// we have a format char command, get the next argument as ColorType and print
+					// it, the special identifier for this is %p so  that printf doesn't complain,
+					// as we pass a %p and a void* as color formatter (it's a char*, and we doN't
+					// want to use %s)
+
+					// we always get the color, only format when in a tty
+					ColorType color = va_arg(args, ColorType);
+
+					// do the same parsing as before xD
+
+					tstr_view color_raw = tstr_view_from((char*)color);
+
+					if(color_raw.len < 3) {
+						// this can't be a color
+						errno = EINVAL;
+						return -1;
+					}
+
+					if((const unsigned char)color_raw.data[0] !=
+					   COLORED_CIO_FPRINTF_COLOR_START_MARKER_CHAR) {
+						// invalid color
+						errno = EINVAL;
+						return -1;
+					} else if((const unsigned char)color_raw.data[color_raw.len - 1] !=
+					          COLORED_CIO_FPRINTF_COLOR_END_MARKER_CHAR) {
+						// invalid color
+						errno = EINVAL;
+						return -1;
+					}
+
+					tstr_view color_info2 = tstr_sub(color_raw, 1, color_raw.len - 2);
+
+					if(color_info2.len > 0 &&
+					   color_info2.data[0] == COLORED_CIO_FPRINTF_COLOR_SPECIAL_MARKER_CHAR) {
+						// we have a special char (nested)
+
+						tstr_view special_meaning = tstr_sub_until_end(color_info2, 1);
+
+						if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("none"))) {
+							// no-op, it's meant to be an option to disable color changes at runtime
+							// with COLOR_FMT
+						} else if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("%p"))) {
+							// not allowed here
+							errno = EINVAL;
+							return -1;
+						} else {
+							// invalid special marker
+							errno = EINVAL;
+							return -1;
+						}
+					} else {
+
+						// normal color, just print
+
+						if(tty) {
+
+							// print the color
+							int64_t result = fprintf_single_color(stream, color_info2);
+							if(result < 0) {
+								return result;
+							}
+							total_written += result;
+						}
+					}
+
+				} else {
+					// invalid special marker
+					errno = EINVAL;
+					return -1;
 				}
-				total_written += result;
+			} else {
+
+				// normal color, just print
+
+				if(tty) {
+
+					// print the color
+					int64_t result = fprintf_single_color(stream, color_info);
+					if(result < 0) {
+						return result;
+					}
+					total_written += result;
+				}
 			}
 
 			offs = i + 1;

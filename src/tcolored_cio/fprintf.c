@@ -6,6 +6,8 @@
 
 #include <tstr.h>
 
+#include "./custom_formatter.h"
+
 static int64_t fprintf_tstr_partial(FILE* stream, tstr_view str, va_list ap) {
 
 	// TODO(Totto): fprintf needs a null terminated string, so we construct one here, but we should
@@ -106,9 +108,9 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 				              special_meaning,
 				              TSTR_VIEW_LIT(COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_COLOR_FMT))) {
 					// we have a format char command, get the next argument as ColorType and print
-					// it, the special identifier for this is %p so  that printf doesn't complain,
-					// as we pass a %p and a void* as color formatter (it's a char*, and we doN't
-					// want to use %s)
+					// it, the special identifier for this has %p in it so that printf doesn't
+					// complain, as we pass a %p and a void* as color formatter (it's a char*, and
+					// we don't want to use %s)
 
 					// we always get the color, only format when in a tty
 					ColorType color = va_arg(args, ColorType);
@@ -155,6 +157,14 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 							// not allowed here
 							errno = EINVAL;
 							return -1;
+						} else if(
+						    tstr_view_eq_view(
+						        special_meaning,
+						        TSTR_VIEW_LIT(
+						            COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_FPRINTF_CUSTOM_FMT))) {
+							// not allowed here
+							errno = EINVAL;
+							return -1;
 						} else {
 							// invalid special marker
 							errno = EINVAL;
@@ -174,6 +184,38 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 							total_written += result;
 						}
 					}
+
+				} else if(tstr_view_eq_view(
+				              special_meaning,
+				              TSTR_VIEW_LIT(
+				                  COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_FPRINTF_CUSTOM_FMT))) {
+					// we have a fprintf custom format command, get the next 2 arguments as
+					// two void*, one for the function and one for the arg and call the function
+					// with the arg, the special identifier for this has %p%p in it so that printf
+					// doesn't complain, as we pass a a void* twice as custom formatter function adn
+					// argument with the value (this is arther complicated, but thats the easiest
+					// way to do this without global state or tritt or similar)
+
+					CustomFormatterFunction formatter =
+					    (CustomFormatterFunction)(va_arg(args, void*));
+					void* arg = va_arg(args, void*);
+
+					tstr result = formatter(arg);
+
+					if(tstr_is_null(&result)) {
+						// error in custom formatter
+						errno = EINVAL;
+						return -1;
+					}
+
+					int64_t sub_result = fprintf(stream, TSTR_FMT, TSTR_FMT_ARGS(result));
+
+					tstr_free(&result);
+
+					if(sub_result < 0) {
+						return sub_result;
+					}
+					total_written += sub_result;
 
 				} else {
 					// invalid special marker

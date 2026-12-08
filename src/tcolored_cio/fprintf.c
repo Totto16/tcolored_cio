@@ -196,8 +196,19 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 					// argument with the value (this is arther complicated, but thats the easiest
 					// way to do this without global state or tritt or similar)
 
-					CustomFormatterFunction formatter =
-					    (CustomFormatterFunction)(va_arg(args, void*));
+					void* formatter_raw = va_arg(args, void*);
+
+#if defined(__GNUC__) && (!(defined(__clang__)))
+
+					CustomFormatterFunction formatter = (((union {
+						                                     CustomFormatterFunction fn;
+						                                     void* data;
+					                                     }){ .data = formatter_raw })
+					                                         .fn);
+#else
+					CustomFormatterFunction formatter = (CustomFormatterFunction)formatter_raw;
+#endif
+
 					void* arg = va_arg(args, void*);
 
 					tstr result = formatter(arg);

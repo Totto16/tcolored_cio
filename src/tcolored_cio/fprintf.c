@@ -99,9 +99,12 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 
 				tstr_view special_meaning = tstr_sub_until_end(color_info, 1);
 
-				if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("none"))) {
+				if(tstr_view_eq_view(special_meaning,
+				                     TSTR_VIEW_LIT(COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_NONE))) {
 					// no-op, this is for format strings, so here we just ignore it
-				} else if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("%p"))) {
+				} else if(tstr_view_eq_view(
+				              special_meaning,
+				              TSTR_VIEW_LIT(COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_COLOR_FMT))) {
 					// we have a format char command, get the next argument as ColorType and print
 					// it, the special identifier for this is %p so  that printf doesn't complain,
 					// as we pass a %p and a void* as color formatter (it's a char*, and we doN't
@@ -140,10 +143,15 @@ int64_t COLORED_CIO_FPRINTF_PRINTF_ATTR(2, 3)
 
 						tstr_view special_meaning = tstr_sub_until_end(color_info2, 1);
 
-						if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("none"))) {
+						if(tstr_view_eq_view(
+						       special_meaning,
+						       TSTR_VIEW_LIT(COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_NONE))) {
 							// no-op, it's meant to be an option to disable color changes at runtime
 							// with COLOR_FMT
-						} else if(tstr_view_eq_view(special_meaning, TSTR_VIEW_LIT("%p"))) {
+						} else if(tstr_view_eq_view(
+						              special_meaning,
+						              TSTR_VIEW_LIT(
+						                  COLORED_CIO_FPRINTF_COLOR_SPECIAL_TYPE_COLOR_FMT))) {
 							// not allowed here
 							errno = EINVAL;
 							return -1;
